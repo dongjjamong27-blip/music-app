@@ -54,6 +54,8 @@ jobs:
 
       # 휴대폰에서 로그인 없이 바로 받을 수 있도록 Release 에도 올린다.
       - name: Release 에 APK 올리기
+        # 기본 가지에서만 올린다. (실험 중인 코드가 폰에 설치되지 않게)
+        if: github.ref_name == github.event.repository.default_branch
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk
