@@ -1,6 +1,7 @@
 package com.autocheck.attendance
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
@@ -30,6 +31,16 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
+    /** 화면으로 돌아올 때마다 1씩 늘어난다. */
+    private var resumeCount by mutableIntStateOf(0)
+
+    override fun onResume() {
+        super.onResume()
+        resumeCount++
+        // 알람 권한을 바꾸고 돌아왔을 수 있으니 다시 예약한다.
+        AlarmScheduler.refresh(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -44,7 +55,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme(colorScheme = lightColorScheme()) {
-                HomeScreen()
+                HomeScreen(resumeCount)
             }
         }
     }
@@ -69,7 +80,7 @@ private suspend fun loadInstalledApps(context: Context): List<InstalledApp> =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeScreen() {
+private fun HomeScreen(resumeCount: Int) {
     val context = LocalContext.current
 
     var targets by remember { mutableStateOf(Store.targets(context)) }
@@ -82,7 +93,7 @@ private fun HomeScreen() {
     var editing by remember { mutableStateOf<TargetApp?>(null) }
 
     // 화면으로 돌아올 때마다 상태를 새로 읽는다.
-    LaunchedEffect(showAddDialog, editing) {
+    LaunchedEffect(showAddDialog, editing, resumeCount) {
         accessibilityOn = AttendanceAccessibilityService.isEnabled(context)
         targets = Store.targets(context)
         logs = Store.logs(context)
@@ -229,6 +240,22 @@ private fun HomeScreen() {
                                 )
                             }
                         }) { Text("배터리 설정 열기") }
+
+                        // 안드로이드 12 이상: 정확한 알람이 꺼져 있을 때만 보인다.
+                        if (resumeCount > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                            !context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+                        ) {
+                            Text("제시간에 실행하려면 '정확한 알람'도 허용해 주세요.", fontSize = 13.sp)
+                            OutlinedButton(onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                            .setData(Uri.parse("package:" + context.packageName))
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }) { Text("알람 허용 열기") }
+                        }
                     }
                 }
             }

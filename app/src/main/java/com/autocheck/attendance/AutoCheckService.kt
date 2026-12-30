@@ -76,7 +76,8 @@ class AutoCheckService : Service() {
         }
         Thread.sleep(2500)
 
-        val closeKeywords = Store.closeKeywords(this)
+        // 팝업 닫기 글자는 똑같을 때만 누른다. ("OK" 가 "TikTok" 을 누르지 않게)
+        val closeKeywords = Store.closeKeywords(this).map { "=" + it.removePrefix("=") }
         var okCount = 0
 
         for (target in targets) {
@@ -155,15 +156,15 @@ class AutoCheckService : Service() {
             updateNotification("${target.label} ${index + 1}단계: $keyword")
             val clicked = waitAndClick(service, target, listOf(keyword), perStep)
             if (clicked == null) {
-                return if (doneSteps.isEmpty()) {
-                    ClickResult(false, "1단계 '$keyword' 를 못 찾았어요. 버튼 글자를 확인해 주세요.")
-                } else {
-                    // 앞 단계는 눌렸으니 출석 자체는 된 것으로 본다.
-                    ClickResult(
-                        true,
-                        "${doneSteps.joinToString(" > ")} 까지 눌렀어요. ('$keyword' 는 못 찾음)"
-                    )
-                }
+                // 남은 단계가 전부 팝업 닫기 글자라면 (팝업이 안 뜬 것) 성공으로 본다.
+                val closeWords = Store.closeKeywords(this)
+                val onlyCloseLeft = doneSteps.isNotEmpty() &&
+                    target.keywords.drop(index).all { it in closeWords }
+                return ClickResult(
+                    onlyCloseLeft,
+                    if (onlyCloseLeft) "${doneSteps.joinToString(" > ")} 까지 눌렀어요."
+                    else "${index + 1}단계 '$keyword' 를 못 찾았어요. 버튼 글자를 확인해 주세요."
+                )
             }
             doneSteps.add(clicked)
             // 다음 화면이 뜰 때까지 넉넉히 기다린다.
