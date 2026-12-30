@@ -34,11 +34,18 @@ class MainActivity : ComponentActivity() {
     /** 화면으로 돌아올 때마다 1씩 늘어난다. */
     private var resumeCount by mutableIntStateOf(0)
 
+    /** 지난번에 화면을 봤을 때 '정확한 알람'이 꺼져 있었는지 */
+    private var exactAlarmWasOff = false
+
     override fun onResume() {
         super.onResume()
         resumeCount++
-        // 알람 권한을 바꾸고 돌아왔을 수 있으니 다시 예약한다.
-        AlarmScheduler.refresh(this)
+        // '정확한 알람'을 방금 켠 경우에만 다시 예약한다.
+        // (늘 다시 예약하면, 늦어지고 있는 오늘 알람이 내일로 밀린다)
+        val off = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+        if (exactAlarmWasOff && !off) AlarmScheduler.refresh(this)
+        exactAlarmWasOff = off
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
